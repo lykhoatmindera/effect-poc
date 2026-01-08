@@ -1,0 +1,21 @@
+{
+    "name": "@notes-app/rss",
+    "version": "1.0.0",
+    "type": "module",
+    "scripts": {
+        "dev": "tsx watch src/index.ts",
+        "build": "tsx build.ts",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@notes-app/core": "workspace:*",
+        "@hono/node-server": "^1.13.0",
+        "effect": "^3.12.0",
+        "hono": "^4.6.14"
+    },
+    "devDependencies": {
+        "@types/node": "^22.0.0",
+        "tsx": "^4.19.0",
+        "typescript": "^5.7.2"
+    }
+}

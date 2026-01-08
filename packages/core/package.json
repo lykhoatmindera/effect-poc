@@ -1,0 +1,49 @@
+{
+    "name": "@notes-app/core",
+    "version": "1.0.0",
+    "type": "module",
+    "main": "./src/index.ts",
+    "types": "./src/index.ts",
+    "exports": {
+        ".": {
+            "import": "./src/index.ts",
+            "types": "./src/index.ts"
+        },
+        "./domain": {
+            "import": "./src/domain/index.ts",
+            "types": "./src/domain/index.ts"
+        },
+        "./application": {
+            "import": "./src/application/index.ts",
+            "types": "./src/application/index.ts"
+        },
+        "./infrastructure": {
+            "import": "./src/infrastructure/index.ts",
+            "types": "./src/infrastructure/index.ts"
+        }
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit",
+        "db:generate": "drizzle-kit generate",
+        "db:migrate": "drizzle-kit migrate",
+        "db:studio": "drizzle-kit studio"
+    },
+    "dependencies": {
+        "@effect/platform": "^0.73.0",
+        "@effect/platform-node": "^0.69.0",
+        "@effect/schema": "^0.75.5",
+        "bcryptjs": "^3.0.3",
+        "drizzle-orm": "^0.38.3",
+        "effect": "^3.12.0",
+        "hono": "^4.6.14",
+        "pg": "^8.13.1",
+        "rss-parser": "^3.13.0"
+    },
+    "devDependencies": {
+        "@types/bcryptjs": "^3.0.0",
+        "@types/node": "^22.0.0",
+        "@types/pg": "^8.11.10",
+        "drizzle-kit": "^0.30.1",
+        "typescript": "^5.7.2"
+    }
+}
