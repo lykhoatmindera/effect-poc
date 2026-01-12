@@ -21,11 +21,6 @@ export const RSSServiceLive = Layer.effect(
         const syncFeeds = Effect.gen(function* (_) {
             const feeds = yield* _(rssRepo.findAllFeeds());
             if (feeds.length === 0) {
-                // Add default feeds if empty? Or managed via API.
-                // For now, assuming they are added via API or seeding.
-                // "The following Australian news RSS feeds have been integrated...".
-                // I should probably seed them in a migration or here if empty.
-                // I'll seed them if empty for convenience.
                 const defaultFeeds = [
                     { url: "https://www.news.com.au/content-feeds/latest-news-national/", name: "News.com.au", description: "Latest National News" },
                     { url: "https://www.abc.net.au/news/feed/51120/rss.xml", name: "ABC News", description: "Just In" },
@@ -34,7 +29,6 @@ export const RSSServiceLive = Layer.effect(
                 for (const f of defaultFeeds) {
                     yield* _(rssRepo.createFeed(f));
                 }
-                // Fetch again
             }
 
             const currentFeeds = yield* _(rssRepo.findAllFeeds());
