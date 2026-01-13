@@ -45,3 +45,4 @@
 - [ ] **Documentation**:
   - [x] Create README.md.
   - [x] Create this tasks file.
+  - [x] Create Technical Proposal (`docs/tech-proposal.md`).
