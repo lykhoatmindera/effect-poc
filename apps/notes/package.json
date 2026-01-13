@@ -8,15 +8,17 @@
         "typecheck": "tsc --noEmit"
     },
     "dependencies": {
+        "@effect-aws/lambda": "^1.5.1",
+        "@effect/platform": "^0.94.1",
+        "@effect/platform-node": "^0.94.2",
         "@notes-app/core": "workspace:*",
-        "@hono/node-server": "^1.13.0",
-        "effect": "^3.12.0",
-        "@effect/schema": "^0.75.5",
-        "hono": "^4.6.14"
+        "effect": "^3.19.14",
+        "jsonwebtoken": "^9.0.3"
     },
     "devDependencies": {
-        "@types/node": "^22.0.0",
-        "tsx": "^4.19.0",
-        "typescript": "^5.7.2"
+        "@types/jsonwebtoken": "^9.0.10",
+        "@types/node": "^22.19.5",
+        "tsx": "^4.21.0",
+        "typescript": "^5.9.3"
     }
 }

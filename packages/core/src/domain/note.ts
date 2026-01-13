@@ -1,4 +1,4 @@
-import { Schema } from "@effect/schema";
+import { Schema } from "effect";
 import { Context, Effect } from "effect";
 import { DatabaseError, NoteNotFound } from "./errors";
 

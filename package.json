@@ -12,9 +12,17 @@
         "db:studio": "pnpm --filter @notes-app/core db:studio"
     },
     "devDependencies": {
-        "@types/node": "^22.0.0",
-        "esbuild": "^0.24.0",
-        "turbo": "^2.3.0",
-        "typescript": "^5.7.2"
+        "@types/node": "^22.19.5",
+        "esbuild": "^0.24.2",
+        "turbo": "^2.7.4",
+        "typescript": "^5.9.3"
+    },
+    "packageManager": "pnpm@10.27.0",
+    "pnpm": {
+        "overrides": {
+            "@effect/cluster": "0.46.4",
+            "@effect/platform-node-shared": "0.47.2",
+            "@effect/rpc": "0.73.0"
+        }
     }
 }

@@ -1,114 +1,86 @@
-import { Hono } from "hono";
-import { Effect, Layer, ManagedRuntime, Runtime } from "effect";
-import { serve } from "@hono/node-server";
-import { handle } from "hono/aws-lambda";
+import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup, OpenApi } from "@effect/platform";
+import { NodeHttpServer } from "@effect/platform-node";
+import { Effect, Layer } from "effect";
+import { createServer } from "node:http";
+import { LambdaHandler } from "@effect-aws/lambda";
+import { Schema } from "effect";
 import {
     DatabaseLive,
     RSSRepositoryLive,
     RSSParserLive,
     RSSServiceLive,
-    RSSService
+    RSSService,
+    RSSItem
 } from "@notes-app/core";
 
-// Minimal layer - only what RSS needs
-const RSSLayer = RSSServiceLive.pipe(
+// API Definition
+
+
+const RSSGroup = HttpApiGroup.make("rss")
+    .add(
+        HttpApiEndpoint.get("getLatestItems", "/")
+            .setUrlParams(Schema.Struct({ limit: Schema.optional(Schema.NumberFromString) }))
+            .addSuccess(Schema.Array(RSSItem))
+            .addError(Schema.String)
+    )
+    .add(
+        HttpApiEndpoint.post("syncFeeds", "/sync")
+            .addSuccess(Schema.Struct({ success: Schema.Boolean }))
+            .addError(Schema.String)
+    );
+
+export const RSSApi = HttpApi.make("rss_api")
+    .add(RSSGroup)
+    .annotate(OpenApi.Title, "RSS Service API")
+    .annotate(OpenApi.Version, "1.0.0");
+
+// --- API Implementation ---
+
+const RSSLive = HttpApiBuilder.group(RSSApi, "rss", (handlers) =>
+    handlers
+        .handle("getLatestItems", ({ urlParams }) =>
+            Effect.gen(function* (_) {
+                const rssService = yield* _(RSSService);
+                const limit = urlParams.limit ?? 50;
+                return yield* _(rssService.getLatestItems(limit).pipe(
+                    Effect.catchAll(() => Effect.fail("Failed to fetch RSS items"))
+                ));
+            })
+        )
+        .handle("syncFeeds", () =>
+            Effect.gen(function* (_) {
+                const rssService = yield* _(RSSService);
+                yield* _(rssService.syncFeeds().pipe(
+                    Effect.catchAll(() => Effect.fail("Sync failed"))
+                ));
+                return { success: true };
+            })
+        )
+);
+
+const ApiLive = HttpApiBuilder.api(RSSApi).pipe(
+    Layer.provide(RSSLive),
+    Layer.provide(RSSServiceLive),
     Layer.provide(RSSRepositoryLive),
     Layer.provide(RSSParserLive),
     Layer.provide(DatabaseLive)
 );
 
-const runtime = ManagedRuntime.make(RSSLayer);
-const app = new Hono();
+// --- Entry Points ---
 
-// Initialize Runtime
-const rt = await runtime.runtime();
+// AWS Lambda Handler
+export const handler = LambdaHandler.fromHttpApi(ApiLive as any);
 
-// Get Latest RSS Items
-app.get("/", async (c) => {
-    const limit = Number(c.req.query("limit") || 50);
-
-    const program = Effect.gen(function* (_) {
-        const rssService = yield* _(RSSService);
-        return yield* _(rssService.getLatestItems(limit));
-    });
-
-    const exit = await Runtime.runPromiseExit(rt)(program);
-
-    if (exit._tag === "Failure") {
-        return c.json({ error: "Failed to fetch RSS items" }, 500);
-    }
-
-    return c.json(exit.value);
-});
-
-// Trigger RSS Sync
-app.post("/sync", async (c) => {
-    const program = Effect.gen(function* (_) {
-        const rssService = yield* _(RSSService);
-        yield* _(rssService.syncFeeds());
-        return { success: true };
-    });
-
-    const exit = await Runtime.runPromiseExit(rt)(program);
-
-    if (exit._tag === "Failure") {
-        return c.json({ error: "Sync failed" }, 500);
-    }
-
-    return c.json(exit.value);
-});
-
-// OpenAPI Spec endpoint
-app.get("/openapi.json", (c) => {
-    return c.json({
-        openapi: "3.1.0",
-        info: {
-            title: "RSS Service API",
-            version: "1.0.0",
-            description: "RSS feed aggregation microservice for Notes App"
-        },
-        paths: {
-            "/": {
-                get: {
-                    summary: "Get latest RSS items",
-                    tags: ["RSS"],
-                    parameters: [
-                        {
-                            name: "limit",
-                            in: "query",
-                            required: false,
-                            schema: { type: "integer", default: 50 }
-                        }
-                    ],
-                    responses: {
-                        "200": { description: "List of RSS items" },
-                        "500": { description: "Failed to fetch items" }
-                    }
-                }
-            },
-            "/sync": {
-                post: {
-                    summary: "Trigger RSS feed sync",
-                    tags: ["RSS"],
-                    responses: {
-                        "200": { description: "Sync completed successfully" },
-                        "500": { description: "Sync failed" }
-                    }
-                }
-            }
-        }
-    });
-});
-
-// Export for AWS Lambda
-export const handler = handle(app);
-
-// Local dev server
+// Local Dev Server
 if (process.env.NODE_ENV !== "production") {
-    serve({
-        fetch: app.fetch,
-        port: 3003
-    });
+    const ServerLive = NodeHttpServer.layer(createServer, { port: 3003 });
+    const HttpLive = HttpApiBuilder.serve().pipe(
+        Layer.provide(HttpApiBuilder.middlewareOpenApi({ path: "/openapi.json" })),
+        Layer.provide(ServerLive),
+        Layer.provide(ApiLive)
+    );
+
+    Effect.runFork(Layer.launch(HttpLive));
     console.log("RSS Lambda running on http://localhost:3003");
     console.log("OpenAPI spec: http://localhost:3003/openapi.json");
 }

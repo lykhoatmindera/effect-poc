@@ -1,7 +1,7 @@
-import { Effect, Layer, Context } from "effect";
+import { Effect, Layer, Context, Schema } from "effect";
 import { UserRepository, UserInsert, User } from "../domain/user";
 import { UserAlreadyExists, InvalidCredentials, DatabaseError } from "../domain/errors";
-import { sign } from "hono/jwt";
+import jwt from "jsonwebtoken";
 import bcrypt from "bcryptjs";
 
 const JWT_SECRET = process.env.JWT_SECRET || "secret";
@@ -25,10 +25,17 @@ export const AuthServiceLive = Layer.effect(
                 Effect.gen(function* (_) {
                     const hashedPassword = yield* _(Effect.promise(() => bcrypt.hash(userData.password, SALT_ROUNDS)));
                     const user = yield* _(userRepo.create({ ...userData, password: hashedPassword }));
-                    const token = yield* _(Effect.promise(async () => sign(
-                        { id: user.id, username: user.username, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 },
-                        JWT_SECRET
-                    ) as Promise<string>));
+                    const token = yield* _(Effect.promise(() => new Promise<string>((resolve, reject) => {
+                        jwt.sign(
+                            { id: user.id, username: user.username },
+                            JWT_SECRET,
+                            { expiresIn: '24h' },
+                            (err, token) => {
+                                if (err) reject(err);
+                                else resolve(token!);
+                            }
+                        );
+                    })));
                     return { token, user };
                 }),
             signIn: (userData) =>
@@ -41,10 +48,17 @@ export const AuthServiceLive = Layer.effect(
                     if (!isValid) {
                         return yield* _(Effect.fail(new InvalidCredentials()));
                     }
-                    const token = yield* _(Effect.promise(async () => sign(
-                        { id: user.id, username: user.username, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 },
-                        JWT_SECRET
-                    ) as Promise<string>));
+                    const token = yield* _(Effect.promise(() => new Promise<string>((resolve, reject) => {
+                        jwt.sign(
+                            { id: user.id, username: user.username },
+                            JWT_SECRET,
+                            { expiresIn: '24h' },
+                            (err, token) => {
+                                if (err) reject(err);
+                                else resolve(token!);
+                            }
+                        );
+                    })));
                     return { token, user };
                 })
         });

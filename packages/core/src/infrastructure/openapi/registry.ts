@@ -1,4 +1,4 @@
-import { JSONSchema, Schema } from "@effect/schema";
+import { JSONSchema, Schema } from "effect";
 
 export type OpenAPIPathMethod = "get" | "post" | "put" | "delete" | "patch";
 

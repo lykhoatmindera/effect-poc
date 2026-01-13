@@ -1,8 +1,8 @@
-import { Hono } from "hono";
-import { Effect, Layer, ManagedRuntime, Runtime } from "effect";
-import { serve } from "@hono/node-server";
-import { handle } from "hono/aws-lambda";
-import { Schema, JSONSchema } from "@effect/schema";
+import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup, OpenApi } from "@effect/platform";
+import { NodeHttpServer } from "@effect/platform-node";
+import { Effect, Layer } from "effect";
+import { createServer } from "node:http";
+import { LambdaHandler } from "@effect-aws/lambda";
 import {
     DatabaseLive,
     UserRepositoryLive,
@@ -11,20 +11,10 @@ import {
     UserInsert,
     User
 } from "@notes-app/core";
+import { Schema } from "effect";
 
-// Minimal layer - only what Auth needs
-const AuthLayer = AuthServiceLive.pipe(
-    Layer.provide(UserRepositoryLive),
-    Layer.provide(DatabaseLive)
-);
+// --- API Definition ---
 
-const runtime = ManagedRuntime.make(AuthLayer);
-const app = new Hono();
-
-// Initialize Runtime
-const rt = await runtime.runtime();
-
-// OpenAPI Schema definitions
 const AuthResponse = Schema.Struct({
     token: Schema.String,
     user: Schema.Struct({
@@ -35,136 +25,69 @@ const AuthResponse = Schema.Struct({
     })
 });
 
-// Sign Up
-app.post("/signup", async (c) => {
-    const body = await c.req.json();
-    const parse = Schema.decodeUnknownEither(UserInsert);
-    const result = parse(body);
+const AuthGroup = HttpApiGroup.make("auth")
+    .add(
+        HttpApiEndpoint.post("signUp", "/signup")
+            .setPayload(UserInsert)
+            .addSuccess(AuthResponse)
+            .addError(Schema.String)
+    )
+    .add(
+        HttpApiEndpoint.post("signIn", "/signin")
+            .setPayload(UserInsert)
+            .addSuccess(AuthResponse)
+            .addError(Schema.String)
+    );
 
-    if (result._tag === "Left") {
-        return c.json({ error: "Validation failed" }, 400);
-    }
+export const AuthApi = HttpApi.make("auth_api")
+    .add(AuthGroup)
+    .annotate(OpenApi.Title, "Auth Service API")
+    .annotate(OpenApi.Version, "1.0.0");
 
-    const program = Effect.gen(function* (_) {
-        const authService = yield* _(AuthService);
-        return yield* _(authService.signUp(result.right));
-    });
+// --- API Implementation ---
 
-    const exit = await Runtime.runPromiseExit(rt)(program);
+const AuthLive = HttpApiBuilder.group(AuthApi, "auth", (handlers) =>
+    handlers
+        .handle("signUp", ({ payload }) =>
+            Effect.gen(function* (_) {
+                const authService = yield* _(AuthService);
+                return yield* _(authService.signUp(payload).pipe(
+                    Effect.catchAll(e => Effect.fail(e._tag === "UserAlreadyExists" ? "User already exists" : "Database error"))
+                ));
+            })
+        )
+        .handle("signIn", ({ payload }) =>
+            Effect.gen(function* (_) {
+                const authService = yield* _(AuthService);
+                return yield* _(authService.signIn(payload).pipe(
+                    Effect.catchAll(e => Effect.fail(e._tag === "InvalidCredentials" ? "Invalid credentials" : "Database error"))
+                ));
+            })
+        )
+);
 
-    if (exit._tag === "Failure") {
-        return c.json({ error: "Registration failed" }, 500);
-    }
+const ApiLive = HttpApiBuilder.api(AuthApi).pipe(
+    Layer.provide(AuthLive),
+    Layer.provide(AuthServiceLive),
+    Layer.provide(UserRepositoryLive),
+    Layer.provide(DatabaseLive)
+);
 
-    return c.json(exit.value, 201);
-});
+// --- Entry Points ---
 
-// Sign In
-app.post("/signin", async (c) => {
-    const body = await c.req.json();
-    const parse = Schema.decodeUnknownEither(UserInsert);
-    const result = parse(body);
+// AWS Lambda Handler
+export const handler = LambdaHandler.fromHttpApi(ApiLive as any);
 
-    if (result._tag === "Left") {
-        return c.json({ error: "Validation failed" }, 400);
-    }
-
-    const program = Effect.gen(function* (_) {
-        const authService = yield* _(AuthService);
-        return yield* _(authService.signIn(result.right));
-    });
-
-    const exit = await Runtime.runPromiseExit(rt)(program);
-
-    if (exit._tag === "Failure") {
-        return c.json({ error: "Invalid credentials" }, 401);
-    }
-
-    return c.json(exit.value);
-});
-
-// OpenAPI Spec endpoint
-app.get("/openapi.json", (c) => {
-    return c.json({
-        openapi: "3.1.0",
-        info: {
-            title: "Auth Service API",
-            version: "1.0.0",
-            description: "Authentication microservice for Notes App"
-        },
-        paths: {
-            "/signup": {
-                post: {
-                    summary: "Register a new user",
-                    tags: ["Auth"],
-                    requestBody: {
-                        required: true,
-                        content: {
-                            "application/json": {
-                                schema: JSONSchema.make(UserInsert)
-                            }
-                        }
-                    },
-                    responses: {
-                        "201": {
-                            description: "User created successfully",
-                            content: {
-                                "application/json": {
-                                    schema: JSONSchema.make(AuthResponse)
-                                }
-                            }
-                        },
-                        "400": { description: "Validation failed" },
-                        "500": { description: "Registration failed" }
-                    }
-                }
-            },
-            "/signin": {
-                post: {
-                    summary: "Sign in with credentials",
-                    tags: ["Auth"],
-                    requestBody: {
-                        required: true,
-                        content: {
-                            "application/json": {
-                                schema: JSONSchema.make(UserInsert)
-                            }
-                        }
-                    },
-                    responses: {
-                        "200": {
-                            description: "Login successful",
-                            content: {
-                                "application/json": {
-                                    schema: JSONSchema.make(AuthResponse)
-                                }
-                            }
-                        },
-                        "400": { description: "Validation failed" },
-                        "401": { description: "Invalid credentials" }
-                    }
-                }
-            }
-        }
-    });
-});
-
-// Health Check
-app.get("/health", (c) => c.text("OK"));
-
-// Export for AWS Lambda
-export const handler = handle(app);
-
-// Local dev server
-console.log(`Starting server... NODE_ENV=${process.env.NODE_ENV}`);
+// Local Dev Server
 if (process.env.NODE_ENV !== "production") {
-    serve({
-        fetch: app.fetch,
-        port: 3001
-    });
+    const ServerLive = NodeHttpServer.layer(createServer, { port: 3001 });
+    const HttpLive = HttpApiBuilder.serve().pipe(
+        Layer.provide(HttpApiBuilder.middlewareOpenApi({ path: "/openapi.json" })),
+        Layer.provide(ServerLive),
+        Layer.provide(ApiLive)
+    );
+
+    Effect.runFork(Layer.launch(HttpLive));
     console.log("Auth Lambda running on http://localhost:3001");
     console.log("OpenAPI spec: http://localhost:3001/openapi.json");
-} else {
-    console.log("Not starting local server because NODE_ENV is production");
 }
-
