@@ -1,0 +1,25 @@
+{
+    "name": "@notes-app/notes-list",
+    "version": "1.0.0",
+    "type": "module",
+    "scripts": {
+        "dev": "tsx watch src/index.ts",
+        "build": "tsx build.ts",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "@effect-aws/lambda": "^1.5.1",
+        "@effect/platform": "^0.94.1",
+        "@effect/platform-node": "^0.94.2",
+        "@notes-app/application": "workspace:*",
+        "@notes-app/persistence": "workspace:*",
+        "effect": "^3.19.14",
+        "jsonwebtoken": "^9.0.3"
+    },
+    "devDependencies": {
+        "@types/jsonwebtoken": "^9.0.10",
+        "@types/node": "^22.19.5",
+        "tsx": "^4.21.0",
+        "typescript": "^5.9.3"
+    }
+}

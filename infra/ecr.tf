@@ -1,33 +1,9 @@
 # ECR Repositories for Lambda container images
 
-resource "aws_ecr_repository" "auth" {
-  name                 = "notes-app/auth"
-  image_tag_mutability = "MUTABLE"
-
-  image_scanning_configuration {
-    scan_on_push = true
-  }
-
-  lifecycle {
-    prevent_destroy = false
-  }
-}
-
-resource "aws_ecr_repository" "notes" {
-  name                 = "notes-app/notes"
-  image_tag_mutability = "MUTABLE"
-
-  image_scanning_configuration {
-    scan_on_push = true
-  }
-
-  lifecycle {
-    prevent_destroy = false
-  }
-}
-
-resource "aws_ecr_repository" "rss" {
-  name                 = "notes-app/rss"
+# Dynamic ECR Repositories
+resource "aws_ecr_repository" "lambdas" {
+  for_each             = local.lambdas
+  name                 = "notes-app/${each.key}"
   image_tag_mutability = "MUTABLE"
 
   image_scanning_configuration {
@@ -41,13 +17,8 @@ resource "aws_ecr_repository" "rss" {
 
 # Lifecycle policies to clean up old images
 resource "aws_ecr_lifecycle_policy" "cleanup" {
-  for_each = {
-    auth  = aws_ecr_repository.auth.name
-    notes = aws_ecr_repository.notes.name
-    rss   = aws_ecr_repository.rss.name
-  }
-
-  repository = each.value
+  for_each   = local.lambdas
+  repository = aws_ecr_repository.lambdas[each.key].name
 
   policy = jsonencode({
     rules = [
@@ -68,14 +39,9 @@ resource "aws_ecr_lifecycle_policy" "cleanup" {
 }
 
 # Outputs
-output "ecr_auth_url" {
-  value = aws_ecr_repository.auth.repository_url
-}
-
-output "ecr_notes_url" {
-  value = aws_ecr_repository.notes.repository_url
-}
-
-output "ecr_rss_url" {
-  value = aws_ecr_repository.rss.repository_url
+output "ecr_repository_urls" {
+  description = "ECR repository URLs for all Lambda images"
+  value = {
+    for key, _ in local.lambdas : key => aws_ecr_repository.lambdas[key].repository_url
+  }
 }

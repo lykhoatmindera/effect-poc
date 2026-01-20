@@ -5,11 +5,16 @@
     "scripts": {
         "dev": "turbo run dev",
         "build": "turbo run build",
+        "build:packages": "turbo run build --filter='./packages/*'",
+        "build:lambdas": "turbo run build --filter='./apps/*/*'",
         "test": "turbo run test",
         "typecheck": "turbo run typecheck",
-        "db:generate": "pnpm --filter @notes-app/core db:generate",
-        "db:migrate": "pnpm --filter @notes-app/core db:migrate",
-        "db:studio": "pnpm --filter @notes-app/core db:studio"
+        "dev:auth": "turbo run dev --filter='./apps/auth/*'",
+        "dev:notes": "turbo run dev --filter='./apps/notes/*'",
+        "dev:rss": "turbo run dev --filter='./apps/rss/*'",
+        "db:generate": "pnpm --filter @notes-app/persistence db:generate",
+        "db:migrate": "pnpm --filter @notes-app/persistence db:migrate",
+        "db:studio": "pnpm --filter @notes-app/persistence db:studio"
     },
     "devDependencies": {
         "@types/node": "^22.19.5",
