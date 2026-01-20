@@ -1,58 +1,99 @@
-# Notes App API
+# Notes App Monorepo
 
-A Notes App API built with Bun, Hono, Effect, Drizzle ORM, and PostgreSQL.
+A serverless Notes App API built with **Node.js**, **Effect**, **Drizzle ORM**, and **AWS Lambda**.
+
+This project uses a monorepo structure managed by [Turbo](https://turbo.build/) and [pnpm](https://pnpm.io/).
 
 ## Features
 
-- **Authentication**: User Sign-up and Sign-in (JWT).
-- **Notes**: Create, Read, Update, Delete notes.
-- **RSS Feeds**: Automatically sync and retrieve latest news from Australian sources (News.com.au, ABC News, 9News).
-- **Architecture**: Domain-Driven Design (DDD) with Clean Architecture.
+- **Authentication**: JWT-based Sign-up and Sign-in (`apps/auth`).
+- **Notes**: CRUD operations for user notes (`apps/notes`).
+- **RSS Feeds**: Sync and retrieve news from Australian sources (`apps/rss`).
+- **Architecture**: Domain-Driven Design (DDD) with Clean Architecture, organized into isolated Lambda functions.
+- **Serverless**: Deployed as AWS Lambda functions using `@effect-aws/lambda`.
 
 ## Tech Stack
 
-- **Runtime**: [Bun](https://bun.sh)
-- **Framework**: [Hono](https://hono.dev)
-- **Effect System**: [Effect](https://effect.website)
+- **Runtime**: Node.js
+- **Language**: [TypeScript](https://www.typescriptlang.org/)
+- **Effect System**: [Effect](https://effect.website) (Platform, Schema, SQL)
+- **Database**: PostgreSQL
 - **ORM**: [Drizzle ORM](https://orm.drizzle.team)
-- **Database**: PostgreSQL (via Docker Compose)
+- **Infrastructure**: Terraform (AWS ECR, Lambda)
+- **Build Tool**: [Turbo](https://turbo.build/)
 
-## Setup
+## Project Structure
 
-1. **Install Dependencies**:
+```
+├── apps/
+│   ├── auth/    # Authentication Lambda
+│   ├── notes/   # Notes Management Lambda
+│   └── rss/     # RSS Feed Lambda
+├── packages/
+│   └── core/    # Shared Domain, Application, and Infrastructure logic
+├── infra/       # Terraform Infrastructure code
+└── docker-compose.yml # Local PostgreSQL database
+```
+
+## Setup & Development
+
+### Prerequisites
+
+- [Node.js](https://nodejs.org/)
+- [pnpm](https://pnpm.io/)
+- [Docker](https://www.docker.com/)
+
+### Installation
+
+1. Install dependencies:
    ```bash
-   bun install
+   pnpm install
    ```
 
-2. **Start Database**:
+2. Start the local database:
    ```bash
    docker-compose up -d
    ```
 
-3. **Run Migrations**:
+3. Run database migrations:
    ```bash
-   bun run db:generate
-   bun run db:migrate
+   pnpm db:generate
+   pnpm db:migrate
    ```
 
-4. **Start Server**:
+4. Start development servers:
    ```bash
-   bun dev
+   pnpm dev
+   ```
+   This command starts all applications (`auth`, `notes`, `rss`) in watch mode using `tsx`.
+
+## Database Management
+
+Database schemas and migrations are managed within `@notes-app/core`.
+
+- **Generate Migrations**: `pnpm db:generate`
+- **Run Migrations**: `pnpm db:migrate`
+- **Drizzle Studio**: `pnpm db:studio` (View DB data in browser)
+
+## Deployment
+
+The infrastructure is defined in the `infra/` directory using Terraform.
+
+1. Navigate to the infra directory:
+   ```bash
+   cd infra
    ```
 
-## API Endpoints
-
-- `POST /auth/signup`: Create a new account.
-- `POST /auth/signin`: Log in.
-- `GET /notes`: List user notes.
-- `POST /notes`: Create a note.
-- `GET /notes/:id`: Get a specific note.
-- `DELETE /notes/:id`: Delete a note.
-- `GET /rss`: Get latest RSS items.
-- `POST /rss/sync`: Force sync RSS feeds.
+2. Initialize and apply Terraform:
+   ```bash
+   terraform init
+   terraform apply
+   ```
 
 ## Testing
 
+Run tests across the workspace:
+
 ```bash
-bun test
+pnpm test
 ```
