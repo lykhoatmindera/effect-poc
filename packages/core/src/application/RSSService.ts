@@ -14,12 +14,12 @@ export class RSSService extends Context.Tag("RSSService")<
 
 export const RSSServiceLive = Layer.effect(
     RSSService,
-    Effect.gen(function* (_) {
-        const rssRepo = yield* _(RSSRepository);
-        const rssParser = yield* _(RSSParser);
+    Effect.gen(function* () {
+        const rssRepo = yield* RSSRepository;
+        const rssParser = yield* RSSParser;
 
-        const syncFeeds = Effect.gen(function* (_) {
-            const feeds = yield* _(rssRepo.findAllFeeds());
+        const syncFeeds = Effect.gen(function* () {
+            const feeds = yield* rssRepo.findAllFeeds();
             if (feeds.length === 0) {
                 const defaultFeeds = [
                     { url: "https://www.news.com.au/content-feeds/latest-news-national/", name: "News.com.au", description: "Latest National News" },
@@ -27,23 +27,23 @@ export const RSSServiceLive = Layer.effect(
                     { url: "https://www.9news.com.au/rss", name: "9News", description: "Top Stories" }
                 ];
                 for (const f of defaultFeeds) {
-                    yield* _(rssRepo.createFeed(f));
+                    yield* rssRepo.createFeed(f);
                 }
             }
 
-            const currentFeeds = yield* _(rssRepo.findAllFeeds());
+            const currentFeeds = yield* rssRepo.findAllFeeds();
 
             for (const feed of currentFeeds) {
                 // Fetch and parse
-                const parsed = yield* _(rssParser.parse(feed.url));
+                const parsed = yield* rssParser.parse(feed.url);
                 // Upsert items
                 const itemsToInsert = parsed.items.map(item => ({
                     ...item,
                     feedId: feed.id
                 }));
-                yield* _(rssRepo.upsertItems(itemsToInsert));
+                yield* rssRepo.upsertItems(itemsToInsert);
                 // Update last synced
-                yield* _(rssRepo.updateFeedLastSynced(feed.id, new Date()));
+                yield* rssRepo.updateFeedLastSynced(feed.id, new Date());
             }
         });
 

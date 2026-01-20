@@ -7,8 +7,8 @@ import { eq, and, desc } from "drizzle-orm";
 
 export const NoteRepositoryLive = Layer.effect(
     NoteRepository,
-    Effect.gen(function* (_) {
-        const db = yield* _(Database);
+    Effect.gen(function* () {
+        const db = yield* Database;
 
         return NoteRepository.of({
             create: (note) =>

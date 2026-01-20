@@ -39,20 +39,20 @@ export const RSSApi = HttpApi.make("rss_api")
 const RSSLive = HttpApiBuilder.group(RSSApi, "rss", (handlers) =>
     handlers
         .handle("getLatestItems", ({ urlParams }) =>
-            Effect.gen(function* (_) {
-                const rssService = yield* _(RSSService);
+            Effect.gen(function* () {
+                const rssService = yield* RSSService;
                 const limit = urlParams.limit ?? 50;
-                return yield* _(rssService.getLatestItems(limit).pipe(
+                return yield* rssService.getLatestItems(limit).pipe(
                     Effect.catchAll(() => Effect.fail("Failed to fetch RSS items"))
-                ));
+                );
             })
         )
         .handle("syncFeeds", () =>
-            Effect.gen(function* (_) {
-                const rssService = yield* _(RSSService);
-                yield* _(rssService.syncFeeds().pipe(
+            Effect.gen(function* () {
+                const rssService = yield* RSSService;
+                yield* rssService.syncFeeds().pipe(
                     Effect.catchAll(() => Effect.fail("Sync failed"))
-                ));
+                );
                 return { success: true };
             })
         )

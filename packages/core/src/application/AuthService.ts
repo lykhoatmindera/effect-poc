@@ -17,15 +17,15 @@ export class AuthService extends Context.Tag("AuthService")<
 
 export const AuthServiceLive = Layer.effect(
     AuthService,
-    Effect.gen(function* (_) {
-        const userRepo = yield* _(UserRepository);
+    Effect.gen(function* () {
+        const userRepo = yield* UserRepository;
 
         return AuthService.of({
             signUp: (userData) =>
-                Effect.gen(function* (_) {
-                    const hashedPassword = yield* _(Effect.promise(() => bcrypt.hash(userData.password, SALT_ROUNDS)));
-                    const user = yield* _(userRepo.create({ ...userData, password: hashedPassword }));
-                    const token = yield* _(Effect.promise(() => new Promise<string>((resolve, reject) => {
+                Effect.gen(function* () {
+                    const hashedPassword = yield* Effect.promise(() => bcrypt.hash(userData.password, SALT_ROUNDS));
+                    const user = yield* userRepo.create({ ...userData, password: hashedPassword });
+                    const token = yield* Effect.promise(() => new Promise<string>((resolve, reject) => {
                         jwt.sign(
                             { id: user.id, username: user.username },
                             JWT_SECRET,
@@ -35,20 +35,20 @@ export const AuthServiceLive = Layer.effect(
                                 else resolve(token!);
                             }
                         );
-                    })));
+                    }));
                     return { token, user };
                 }),
             signIn: (userData) =>
-                Effect.gen(function* (_) {
-                    const user = yield* _(userRepo.findByUsername(userData.username));
+                Effect.gen(function* () {
+                    const user = yield* userRepo.findByUsername(userData.username);
                     if (!user) {
-                        return yield* _(Effect.fail(new InvalidCredentials()));
+                        return yield* Effect.fail(new InvalidCredentials());
                     }
-                    const isValid = yield* _(Effect.promise(() => bcrypt.compare(userData.password, user.password)));
+                    const isValid = yield* Effect.promise(() => bcrypt.compare(userData.password, user.password));
                     if (!isValid) {
-                        return yield* _(Effect.fail(new InvalidCredentials()));
+                        return yield* Effect.fail(new InvalidCredentials());
                     }
-                    const token = yield* _(Effect.promise(() => new Promise<string>((resolve, reject) => {
+                    const token = yield* Effect.promise(() => new Promise<string>((resolve, reject) => {
                         jwt.sign(
                             { id: user.id, username: user.username },
                             JWT_SECRET,
@@ -58,7 +58,7 @@ export const AuthServiceLive = Layer.effect(
                                 else resolve(token!);
                             }
                         );
-                    })));
+                    }));
                     return { token, user };
                 })
         });

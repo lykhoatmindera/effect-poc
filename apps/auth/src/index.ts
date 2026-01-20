@@ -49,19 +49,19 @@ export const AuthApi = HttpApi.make("auth_api")
 const AuthLive = HttpApiBuilder.group(AuthApi, "auth", (handlers) =>
     handlers
         .handle("signUp", ({ payload }) =>
-            Effect.gen(function* (_) {
-                const authService = yield* _(AuthService);
-                return yield* _(authService.signUp(payload).pipe(
+            Effect.gen(function* () {
+                const authService = yield* AuthService;
+                return yield* authService.signUp(payload).pipe(
                     Effect.catchAll(e => Effect.fail(e._tag === "UserAlreadyExists" ? "User already exists" : "Database error"))
-                ));
+                );
             })
         )
         .handle("signIn", ({ payload }) =>
-            Effect.gen(function* (_) {
-                const authService = yield* _(AuthService);
-                return yield* _(authService.signIn(payload).pipe(
+            Effect.gen(function* () {
+                const authService = yield* AuthService;
+                return yield* authService.signIn(payload).pipe(
                     Effect.catchAll(e => Effect.fail(e._tag === "InvalidCredentials" ? "Invalid credentials" : "Database error"))
-                ));
+                );
             })
         )
 );

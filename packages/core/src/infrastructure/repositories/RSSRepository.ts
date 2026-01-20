@@ -7,8 +7,8 @@ import { eq, desc } from "drizzle-orm";
 
 export const RSSRepositoryLive = Layer.effect(
     RSSRepository,
-    Effect.gen(function* (_) {
-        const db = yield* _(Database);
+    Effect.gen(function* () {
+        const db = yield* Database;
 
         return RSSRepository.of({
             findAllFeeds: () => Effect.tryPromise({

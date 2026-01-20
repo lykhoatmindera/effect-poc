@@ -7,8 +7,8 @@ import { eq } from "drizzle-orm";
 
 export const UserRepositoryLive = Layer.effect(
     UserRepository,
-    Effect.gen(function* (_) {
-        const db = yield* _(Database);
+    Effect.gen(function* () {
+        const db = yield* Database;
 
         return UserRepository.of({
             create: (user) =>

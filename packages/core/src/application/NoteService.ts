@@ -15,8 +15,8 @@ export class NoteService extends Context.Tag("NoteService")<
 
 export const NoteServiceLive = Layer.effect(
     NoteService,
-    Effect.gen(function* (_) {
-        const repo = yield* _(NoteRepository);
+    Effect.gen(function* () {
+        const repo = yield* NoteRepository;
         return NoteService.of({
             createNote: repo.create,
             getNotes: repo.findAllByUserId,

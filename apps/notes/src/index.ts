@@ -83,13 +83,13 @@ export const NotesApi = HttpApi.make("notes_api")
 // --- API Implementation ---
 
 const AuthenticationLive = Layer.succeed(Authentication, {
-    bearer: (token) => Effect.gen(function* (_) {
+    bearer: (token) => Effect.gen(function* () {
         const tokenString = Redacted.value(token);
         try {
             const decoded = jwt.verify(tokenString, process.env.JWT_SECRET || "secret") as unknown as { id: number; username: string };
             return decoded;
         } catch (err) {
-            return yield* _(Effect.fail({ status: 401 as const, message: "Invalid token" }));
+            return yield* Effect.fail({ status: 401 as const, message: "Invalid token" });
         }
     })
 });
@@ -97,51 +97,51 @@ const AuthenticationLive = Layer.succeed(Authentication, {
 const NotesLive = HttpApiBuilder.group(NotesApi, "notes", (handlers) =>
     handlers
         .handle("listNotes", () =>
-            Effect.gen(function* (_) {
-                const user = yield* _(CurrentUser);
-                const noteService = yield* _(NoteService);
-                return yield* _(noteService.getNotes(user.id).pipe(
+            Effect.gen(function* () {
+                const user = yield* CurrentUser;
+                const noteService = yield* NoteService;
+                return yield* noteService.getNotes(user.id).pipe(
                     Effect.catchAll(() => Effect.fail("Failed to list notes"))
-                ));
+                );
             })
         )
         .handle("createNote", ({ payload }) =>
-            Effect.gen(function* (_) {
-                const user = yield* _(CurrentUser);
-                const noteService = yield* _(NoteService);
-                return yield* _(noteService.createNote({ ...payload, userId: user.id }).pipe(
+            Effect.gen(function* () {
+                const user = yield* CurrentUser;
+                const noteService = yield* NoteService;
+                return yield* noteService.createNote({ ...payload, userId: user.id }).pipe(
                     Effect.catchAll(() => Effect.fail("Failed to create note"))
-                ));
+                );
             })
         )
         .handle("getNote", ({ path }) =>
-            Effect.gen(function* (_) {
-                const user = yield* _(CurrentUser);
-                const noteService = yield* _(NoteService);
+            Effect.gen(function* () {
+                const user = yield* CurrentUser;
+                const noteService = yield* NoteService;
                 // getNote returns Note | null (or undefined) or Effect?
                 // Assuming it returns Effect
-                return yield* _(noteService.getNote(path.id, user.id).pipe(
+                return yield* noteService.getNote(path.id, user.id).pipe(
                     Effect.catchAll(() => Effect.fail("Failed to get note")),
                     Effect.flatMap(note => note ? Effect.succeed(note) : Effect.fail("Note not found"))
-                ));
+                );
             })
         )
         .handle("updateNote", ({ path, payload }) =>
-            Effect.gen(function* (_) {
-                const user = yield* _(CurrentUser);
-                const noteService = yield* _(NoteService);
-                return yield* _(noteService.updateNote(path.id, payload, user.id).pipe(
+            Effect.gen(function* () {
+                const user = yield* CurrentUser;
+                const noteService = yield* NoteService;
+                return yield* noteService.updateNote(path.id, payload, user.id).pipe(
                     Effect.catchAll(() => Effect.fail("Failed to update note"))
-                ));
+                );
             })
         )
         .handle("deleteNote", ({ path }) =>
-            Effect.gen(function* (_) {
-                const user = yield* _(CurrentUser);
-                const noteService = yield* _(NoteService);
-                yield* _(noteService.deleteNote(path.id, user.id).pipe(
+            Effect.gen(function* () {
+                const user = yield* CurrentUser;
+                const noteService = yield* NoteService;
+                yield* noteService.deleteNote(path.id, user.id).pipe(
                     Effect.catchAll(() => Effect.fail("Failed to delete note"))
-                ));
+                );
                 return { success: true };
             })
         )
